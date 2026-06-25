@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor do Euro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0a1330;          /* fundo profundo */
+    --panel:#101c44;        /* superfície */
+    --panel-2:#16245a;      /* superfície elevada */
+    --line:#27376e;         /* divisórias */
+    --eu-blue:#3d6bff;      /* azul europeu vivo */
+    --gold:#ffce3a;         /* dourado das estrelas */
+    --up:#34dca0;           /* alta */
+    --down:#ff6b6b;         /* baixa */
+    --text:#eaeefb;
+    --muted:#8d99c6;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Space Grotesk",system-ui,sans-serif;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #18266340 0%, transparent 60%),
+      var(--ink);
+    color:var(--text);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .card{
+    width:100%;
+    max-width:480px;
+    background:linear-gradient(180deg,var(--panel) 0%,#0c163a 100%);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 30px 80px -30px #00040f, inset 0 1px 0 #ffffff0d;
+    overflow:hidden;
+  }
+
+  /* Cabeçalho */
+  .head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 22px;
+    border-bottom:1px solid var(--line);
+  }
+  .pair{display:flex;align-items:baseline;gap:8px;font-weight:600;letter-spacing:.5px}
+  .pair .eur{color:var(--gold)}
+  .pair .arrow{color:var(--muted);font-size:.85em}
+  .pair select{
+    appearance:none;background:var(--panel-2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;
+    font-family:inherit;font-weight:600;font-size:.85rem;
+    padding:3px 24px 3px 8px;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238d99c6' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 8px center;
+  }
+  .status{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.live{background:var(--up);box-shadow:0 0 0 0 #34dca080;animation:pulse 2s infinite}
+  .dot.err{background:var(--down)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #34dca066}70%{box-shadow:0 0 0 7px #34dca000}100%{box-shadow:0 0 0 0 #34dca000}}
+
+  /* Cotação principal */
+  .quote{padding:34px 22px 8px;text-align:center}
+  .rate{
+    font-family:"IBM Plex Mono",monospace;
+    font-weight:600;font-size:clamp(3rem,14vw,4.4rem);
+    line-height:1;letter-spacing:-1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .rate .cur{font-size:.4em;color:var(--muted);font-weight:500;vertical-align:.4em;margin-right:.2em}
+  .change{margin-top:12px;font-family:"IBM Plex Mono",monospace;font-size:1rem;font-weight:500}
+  .change.up{color:var(--up)} .change.down{color:var(--down)}
+  .change .lbl{color:var(--muted);font-family:"Space Grotesk";margin-left:6px;font-size:.85rem}
+
+  /* Medidor */
+  .gauge{padding:26px 22px 6px}
+  .track{
+    position:relative;height:6px;border-radius:6px;
+    background:var(--panel-2);
+  }
+  .fill{position:absolute;top:0;left:0;height:100%;border-radius:6px;
+    background:linear-gradient(90deg,var(--eu-blue),#6f93ff);transition:width .6s ease}
+  .marker{position:absolute;top:50%;transform:translate(-50%,-50%);transition:left .6s ease}
+  .marker.now{width:16px;height:16px;border-radius:50%;background:#fff;
+    border:3px solid var(--eu-blue);box-shadow:0 2px 8px #0008;z-index:2}
+  .marker.target{width:2px;height:20px;background:var(--gold);border-radius:2px;z-index:1}
+  .marker.target::after{content:"";position:absolute;top:-5px;left:50%;transform:translateX(-50%);
+    border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--gold)}
+  .scale{display:flex;justify-content:space-between;margin-top:12px;
+    font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--muted)}
+  .scale b{display:block;color:var(--text);font-weight:500;margin-top:2px}
+
+  /* Gráfico */
+  .chart{padding:22px 22px 6px}
+  .chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .chart-head h2{font-size:.7rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600}
+  .ranges{display:flex;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .ranges button{
+    border:none;background:none;color:var(--muted);cursor:pointer;
+    font-family:"IBM Plex Mono",monospace;font-size:.72rem;font-weight:500;
+    padding:4px 9px;border-radius:6px;transition:.15s;
+  }
+  .ranges button:hover{color:var(--text)}
+  .ranges button.on{background:var(--eu-blue);color:#fff}
+  .chart-wrap{position:relative;height:170px}
+  .chart-wrap svg{width:100%;height:100%;display:block;overflow:visible}
+  .chart-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:.8rem;color:var(--muted);pointer-events:none}
+  .chart-msg.hidden{display:none}
+  .tip{
+    position:absolute;pointer-events:none;opacity:0;transform:translate(-50%,-100%);
+    background:#06122e;border:1px solid var(--line);border-radius:8px;padding:6px 9px;
+    font-family:"IBM Plex Mono",monospace;font-size:.72rem;white-space:nowrap;transition:opacity .1s;
+    box-shadow:0 8px 24px -8px #000a;z-index:3}
+  .tip b{color:var(--gold);font-weight:600}
+  .tip span{display:block;color:var(--muted);font-size:.66rem;margin-top:1px}
+  .chart-x{display:flex;justify-content:space-between;margin-top:8px;
+    font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:var(--muted)}
+
+  /* Painel de alerta */
+  .alert{margin:22px;padding:18px;border:1px solid var(--line);border-radius:14px;background:#0c1638}
+  .alert.live-armed{border-color:var(--eu-blue)}
+  .alert.fired{border-color:var(--gold);background:#1b1a2e;animation:glow 1.4s ease infinite}
+  @keyframes glow{0%,100%{box-shadow:0 0 0 0 #ffce3a00}50%{box-shadow:0 0 20px -2px #ffce3a55}}
+  .alert h2{font-size:.7rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600;margin-bottom:14px}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.95rem}
+  .row select,.row input{
+    font-family:"IBM Plex Mono",monospace;font-size:.95rem;color:var(--text);
+    background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+  }
+  .row input{width:110px;text-align:right}
+  .row select{appearance:none;padding-right:26px;cursor:pointer;font-family:"Space Grotesk";
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238d99c6' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center}
+  input:focus,select:focus{outline:none;border-color:var(--eu-blue)}
+  .btn{
+    width:100%;margin-top:16px;padding:13px;border:none;border-radius:11px;cursor:pointer;
+    font-family:"Space Grotesk";font-weight:600;font-size:.95rem;color:#06122e;
+    background:var(--gold);transition:transform .1s,filter .15s;
+  }
+  .btn:hover{filter:brightness(1.06)} .btn:active{transform:scale(.99)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.armed{background:var(--eu-blue);color:#fff}
+  .hint{margin-top:12px;font-size:.8rem;color:var(--muted);line-height:1.5;text-align:center}
+  .hint.fired{color:var(--gold)}
+
+  /* Rodapé */
+  .foot{display:flex;justify-content:space-between;align-items:center;
+    padding:14px 22px;border-top:1px solid var(--line);font-size:.72rem;color:var(--muted)}
+  .foot button{background:none;border:none;color:var(--eu-blue);font-family:inherit;
+    font-size:.72rem;cursor:pointer;font-weight:600}
+  .foot button:hover{text-decoration:underline}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <main class="card" id="card">
+    <header class="head">
+      <div class="pair">
+        <span class="eur">EUR</span><span class="arrow">→</span>
+        <select id="cur" aria-label="Moeda de comparação">
+          <option value="BRL" selected>BRL</option>
+          <option value="USD">USD</option>
+          <option value="GBP">GBP</option>
+        </select>
+      </div>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">conectando…</span></div>
+    </header>
+
+    <section class="quote">
+      <div class="rate" id="rate"><span class="cur">R$</span>—</div>
+      <div class="change" id="change">aguardando dados…</div>
+    </section>
+
+    <section class="gauge">
+      <div class="track">
+        <div class="fill" id="fill" style="width:0%"></div>
+        <div class="marker target" id="mTarget" style="left:50%;display:none"></div>
+        <div class="marker now" id="mNow" style="left:0%"></div>
+      </div>
+      <div class="scale">
+        <span>mínima hoje<b id="low">—</b></span>
+        <span style="text-align:right">máxima hoje<b id="high">—</b></span>
+      </div>
+    </section>
+
+    <section class="chart" id="chartSec">
+      <div class="chart-head">
+        <h2>Histórico</h2>
+        <div class="ranges" id="ranges">
+          <button data-d="7">7d</button>
+          <button data-d="15" class="on">15d</button>
+          <button data-d="30">30d</button>
+          <button data-d="90">90d</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="svg" viewBox="0 0 600 200" preserveAspectRatio="none" aria-label="Gráfico do histórico do euro"></svg>
+        <div class="tip" id="tip"></div>
+        <div class="chart-msg" id="chartMsg">carregando histórico…</div>
+      </div>
+      <div class="chart-x"><span id="xStart">—</span><span id="xEnd">—</span></div>
+    </section>
+
+    <section class="alert" id="alertBox">
+      <h2>Seu alerta</h2>
+      <div class="row">
+        <span>Avisar quando ficar</span>
+        <select id="dir">
+          <option value="above">acima de</option>
+          <option value="below">abaixo de</option>
+        </select>
+        <input id="threshold" inputmode="decimal" placeholder="6,50" aria-label="Valor do alerta">
+      </div>
+      <button class="btn" id="armBtn">Ativar alerta</button>
+      <p class="hint" id="hint">Defina um valor e ative para ser avisado.</p>
+    </section>
+
+    <footer class="foot">
+      <span id="updated">—</span>
+      <button id="refresh">atualizar agora</button>
+    </footer>
+  </main>
+
+<script>
+(() => {
+  "use strict";
+  const SYMBOLS = { BRL:"R$", USD:"$", GBP:"£" };
+  const REFRESH_MS = 30000;
+
+  const $ = id => document.getElementById(id);
+  const el = {
+    card:$("card"), dot:$("dot"), status:$("statusTxt"), cur:$("cur"),
+    rate:$("rate"), change:$("change"), fill:$("fill"), mNow:$("mNow"),
+    mTarget:$("mTarget"), low:$("low"), high:$("high"),
+    alertBox:$("alertBox"), dir:$("dir"), threshold:$("threshold"),
+    armBtn:$("armBtn"), hint:$("hint"), updated:$("updated"), refresh:$("refresh"),
+    svg:$("svg"), tip:$("tip"), chartMsg:$("chartMsg"), ranges:$("ranges"),
+    xStart:$("xStart"), xEnd:$("xEnd")
+  };
+
+  // Estado persistido
+  const saved = load();
+  let codein = saved.codein || "BRL";
+  let armed = false;            // observando ativamente
+  let fired = false;            // já disparou, aguardando rearmar
+  let last = null;              // última cotação numérica
+  let timer = null;
+  let histDays = saved.histDays || 15; // período do gráfico
+  let histPoints = [];          // [{t, v}] em ordem cronológica
+
+  el.cur.value = codein;
+  el.dir.value = saved.dir || "above";
+  if (saved.threshold != null && !isNaN(saved.threshold)) el.threshold.value = fmt(saved.threshold);
+
+  const nf4 = new Intl.NumberFormat("pt-BR", {minimumFractionDigits:4, maximumFractionDigits:4});
+  const nf2 = new Intl.NumberFormat("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2});
+  function fmt(v){ return nf4.format(v); }
+  function parseNum(s){
+    if (!s) return NaN;
+    return parseFloat(String(s).replace(/\./g,"").replace(",","."));
+  }
+  function sym(){ return SYMBOLS[codein] || ""; }
+
+  // ---- Busca de dados ----
+  async function fetchRate(){
+    const key = "EUR" + codein;
+    try{
+      const r = await fetch(`https://economia.awesomeapi.com.br/json/last/EUR-${codein}`, {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const d = (await r.json())[key];
+      if(!d) throw new Error("sem dados");
+      render({
+        bid:+d.bid, high:+d.high, low:+d.low,
+        pct:+d.pctChange, date:d.create_date
+      });
+      setStatus("ao vivo","live");
+    }catch(e){
+      setStatus("sem conexão","err");
+      el.change.textContent = "Não consegui buscar a cotação. Verifique sua internet.";
+    }
+  }
+
+  function setStatus(txt, cls){
+    el.status.textContent = txt;
+    el.dot.className = "dot " + (cls||"");
+  }
+
+  let lastQuote = null;
+
+  function render(q){
+    lastQuote = q;
+    last = q.bid;
+    el.rate.innerHTML = `<span class="cur">${sym()}</span>${fmt(q.bid)}`;
+    const up = q.pct >= 0;
+    el.change.className = "change " + (up ? "up":"down");
+    el.change.innerHTML = `${up?"▲":"▼"} ${up?"+":""}${nf2.format(q.pct)}%<span class="lbl">hoje</span>`;
+
+    el.low.textContent = sym()+" "+fmt(q.low);
+    el.high.textContent = sym()+" "+fmt(q.high);
+
+    drawGauge();
+    el.updated.textContent = "atualizado " + (q.date ? q.date.split(" ")[1] : new Date().toLocaleTimeString("pt-BR"));
+    checkAlert();
+  }
+
+  // posiciona marcadores de "agora" e "alvo" entre mínima e máxima do dia
+  function drawGauge(){
+    if(!lastQuote) return;
+    const q = lastQuote;
+    const span = Math.max(q.high - q.low, 1e-9);
+    const clamp = x => Math.min(Math.max(x,0),1)*100;
+    const pos = clamp((q.bid - q.low)/span);
+    el.fill.style.width = pos + "%";
+    el.mNow.style.left = pos + "%";
+
+    const t = parseNum(el.threshold.value);
+    if(!isNaN(t)){
+      el.mTarget.style.display = "block";
+      el.mTarget.style.left = clamp((t - q.low)/span) + "%";
+    } else {
+      el.mTarget.style.display = "none";
+    }
+  }
+
+  // ---- Gráfico de histórico ----
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const VB = { w:600, h:200, padX:8, padTop:14, padBot:10 };
+
+  async function fetchHistory(){
+    chartMsg("carregando histórico…");
+    try{
+      const r = await fetch(`https://economia.awesomeapi.com.br/json/daily/EUR-${codein}/${histDays}`, {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const arr = await r.json();
+      if(!Array.isArray(arr) || !arr.length) throw new Error("vazio");
+      histPoints = arr
+        .map(d => ({ t:(+d.timestamp)*1000, v:+d.bid }))
+        .filter(p => isFinite(p.v) && p.v > 0)
+        .sort((a,b) => a.t - b.t);
+      chartMsg(null);
+      drawChart();
+    }catch(e){
+      histPoints = [];
+      el.svg.innerHTML = "";
+      chartMsg("Não consegui carregar o histórico.");
+    }
+  }
+
+  function chartMsg(txt){
+    if(txt){ el.chartMsg.textContent = txt; el.chartMsg.classList.remove("hidden"); }
+    else el.chartMsg.classList.add("hidden");
+  }
+
+  function drawChart(){
+    const pts = histPoints;
+    if(pts.length < 2){ return; }
+
+    const vals = pts.map(p => p.v);
+    const t = parseNum(el.threshold.value);
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if(!isNaN(t)){ min = Math.min(min, t); max = Math.max(max, t); }
+    const range = Math.max(max - min, 1e-9);
+    // margem de 8% acima/abaixo
+    const pad = range * 0.08;
+    min -= pad; max += pad;
+    const span = max - min;
+
+    const x = i => VB.padX + (i/(pts.length-1)) * (VB.w - VB.padX*2);
+    const y = v => VB.padTop + (1 - (v-min)/span) * (VB.h - VB.padTop - VB.padBot);
+
+    const linePts = pts.map((p,i) => `${x(i).toFixed(2)},${y(p.v).toFixed(2)}`);
+    const linePath = "M" + linePts.join(" L");
+    const areaPath = `M${x(0).toFixed(2)},${(VB.h-VB.padBot).toFixed(2)} L`
+      + linePts.join(" L")
+      + ` L${x(pts.length-1).toFixed(2)},${(VB.h-VB.padBot).toFixed(2)} Z`;
+
+    const up = pts[pts.length-1].v >= pts[0].v;
+    const lineColor = "var(--eu-blue)";
+
+    let svg = `
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3d6bff" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#3d6bff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#areaGrad)"/>
+      <path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="2"
+            stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+
+    // linha do alvo
+    if(!isNaN(t) && t >= min && t <= max){
+      const ty = y(t).toFixed(2);
+      svg += `<line x1="0" y1="${ty}" x2="${VB.w}" y2="${ty}" stroke="var(--gold)"
+              stroke-width="1.2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity="0.9"/>`;
+    }
+
+    // último ponto
+    const lx = x(pts.length-1).toFixed(2), ly = y(pts[pts.length-1].v).toFixed(2);
+    svg += `<circle cx="${lx}" cy="${ly}" r="4" fill="#fff" stroke="${lineColor}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+
+    // crosshair (oculto até o hover)
+    svg += `<line id="cx" x1="0" y1="0" x2="0" y2="${VB.h}" stroke="var(--muted)" stroke-width="1"
+            stroke-dasharray="3 3" vector-effect="non-scaling-stroke" opacity="0"/>
+            <circle id="cxd" r="4" fill="var(--gold)" opacity="0"/>
+            <rect id="hit" x="0" y="0" width="${VB.w}" height="${VB.h}" fill="transparent"/>`;
+
+    el.svg.innerHTML = svg;
+
+    el.xStart.textContent = dshort(pts[0].t);
+    el.xEnd.textContent = dshort(pts[pts.length-1].t);
+
+    wireHover(pts, x, y);
+  }
+
+  function wireHover(pts, x, y){
+    const hit = el.svg.querySelector("#hit");
+    const cx = el.svg.querySelector("#cx");
+    const cxd = el.svg.querySelector("#cxd");
+    if(!hit) return;
+
+    const move = ev => {
+      const rect = el.svg.getBoundingClientRect();
+      const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+      const frac = Math.min(Math.max(px/rect.width, 0), 1);
+      const i = Math.round(frac * (pts.length-1));
+      const p = pts[i];
+      const vx = x(i), vy = y(p.v);
+      cx.setAttribute("x1", vx); cx.setAttribute("x2", vx); cx.setAttribute("opacity","0.5");
+      cxd.setAttribute("cx", vx); cxd.setAttribute("cy", vy); cxd.setAttribute("opacity","1");
+      // tooltip posicionado em pixels do container
+      const leftPx = (vx/VB.w)*rect.width;
+      const topPx = (vy/VB.h)*rect.height;
+      el.tip.style.left = leftPx + "px";
+      el.tip.style.top = (topPx - 8) + "px";
+      el.tip.innerHTML = `<b>${sym()} ${fmt(p.v)}</b><span>${dfull(p.t)}</span>`;
+      el.tip.style.opacity = "1";
+    };
+    const leave = () => {
+      el.tip.style.opacity = "0";
+      cx.setAttribute("opacity","0");
+      cxd.setAttribute("opacity","0");
+    };
+    hit.addEventListener("mousemove", move);
+    hit.addEventListener("mouseleave", leave);
+    hit.addEventListener("touchmove", move, {passive:true});
+    hit.addEventListener("touchend", leave);
+  }
+
+  const MES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  function dshort(ts){ const d=new Date(ts); return `${d.getDate()} ${MES[d.getMonth()]}`; }
+  function dfull(ts){ const d=new Date(ts); return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`; }
+
+
+  // ---- Lógica de alerta ----
+  function conditionMet(){
+    const t = parseNum(el.threshold.value);
+    if(isNaN(t) || last == null) return false;
+    return el.dir.value === "above" ? last >= t : last <= t;
+  }
+
+  function checkAlert(){
+    if(armed && !fired && conditionMet()) trigger();
+  }
+
+  function arm(){
+    const t = parseNum(el.threshold.value);
+    if(isNaN(t)){ el.hint.textContent = "Digite um valor válido para o alerta."; return; }
+    armed = true; fired = false;
+    persist();
+    paintAlert();
+    checkAlert(); // dispara na hora se o alvo já foi atingido
+  }
+
+  function disarm(){
+    armed = false; fired = false;
+    paintAlert();
+  }
+
+  function trigger(){
+    fired = true; armed = false;
+    paintAlert();
+    const t = parseNum(el.threshold.value);
+    const dirTxt = el.dir.value === "above" ? "ultrapassou" : "caiu abaixo de";
+    const msg = `Euro ${dirTxt} ${sym()} ${fmt(t)} — agora ${sym()} ${fmt(last)}`;
+    el.hint.className = "hint fired";
+    el.hint.textContent = "🔔 " + msg + " · " + new Date().toLocaleTimeString("pt-BR");
+    beep(); flash(); notify(msg);
+    flashTitle();
+  }
+
+  function paintAlert(){
+    el.alertBox.classList.toggle("live-armed", armed);
+    el.alertBox.classList.toggle("fired", fired);
+    if(fired){
+      el.armBtn.textContent = "Rearmar alerta";
+      el.armBtn.className = "btn";
+    } else if(armed){
+      el.armBtn.textContent = "Alerta ativo — clique para pausar";
+      el.armBtn.className = "btn armed";
+      el.hint.className = "hint";
+      el.hint.textContent = watchingText();
+    } else {
+      el.armBtn.textContent = "Ativar alerta";
+      el.armBtn.className = "btn";
+      el.hint.className = "hint";
+      el.hint.textContent = "Defina um valor e ative para ser avisado.";
+    }
+  }
+
+  function watchingText(){
+    const t = parseNum(el.threshold.value);
+    if(isNaN(t)) return "Observando…";
+    const d = el.dir.value === "above" ? "acima de" : "abaixo de";
+    return `Observando o euro · alerta ${d} ${sym()} ${fmt(t)}`;
+  }
+
+  // ---- Efeitos do alerta ----
+  function beep(){
+    try{
+      const ctx = new (window.AudioContext||window.webkitAudioContext)();
+      [0,0.18,0.36].forEach(d=>{
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type="sine"; o.frequency.value = 880;
+        o.connect(g); g.connect(ctx.destination);
+        const s = ctx.currentTime + d;
+        g.gain.setValueAtTime(0, s);
+        g.gain.linearRampToValueAtTime(0.3, s+0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, s+0.15);
+        o.start(s); o.stop(s+0.16);
+      });
+    }catch(e){}
+  }
+  function flash(){
+    el.card.animate(
+      [{boxShadow:"0 0 0 0 #ffce3a00"},{boxShadow:"0 0 0 6px #ffce3a88"},{boxShadow:"0 0 0 0 #ffce3a00"}],
+      {duration:900, iterations:3}
+    );
+  }
+  function notify(msg){
+    if(!("Notification" in window)) return;
+    if(Notification.permission === "granted"){
+      try{ new Notification("Monitor do Euro", {body:msg}); }catch(e){}
+    }
+  }
+  let titleTimer = null;
+  function flashTitle(){
+    let on = false, n = 0;
+    clearInterval(titleTimer);
+    titleTimer = setInterval(()=>{
+      document.title = on ? "Monitor do Euro" : "🔔 ALERTA DO EURO";
+      on = !on;
+      if(++n > 12){ clearInterval(titleTimer); document.title = "Monitor do Euro"; }
+    }, 700);
+  }
+
+  // ---- Persistência ----
+  function persist(){
+    try{
+      localStorage.setItem("monitor-euro", JSON.stringify({
+        codein, dir: el.dir.value, threshold: parseNum(el.threshold.value), histDays
+      }));
+    }catch(e){}
+  }
+  function load(){
+    try{ return JSON.parse(localStorage.getItem("monitor-euro")) || {}; }
+    catch(e){ return {}; }
+  }
+
+  // ---- Eventos ----
+  el.armBtn.addEventListener("click", ()=>{
+    if("Notification" in window && Notification.permission === "default"){
+      Notification.requestPermission();
+    }
+    if(armed) disarm(); else arm();
+  });
+  el.threshold.addEventListener("input", ()=>{
+    persist();
+    drawGauge();
+    drawChart();
+    if(armed) el.hint.textContent = watchingText();
+  });
+  el.dir.addEventListener("change", ()=>{ persist(); if(armed) el.hint.textContent = watchingText(); });
+  el.cur.addEventListener("change", ()=>{
+    codein = el.cur.value;
+    document.querySelectorAll(".cur").forEach(s=>s.textContent = sym());
+    disarm(); persist(); fetchRate(); fetchHistory();
+  });
+  el.refresh.addEventListener("click", ()=>{ fetchRate(); fetchHistory(); });
+
+  el.ranges.addEventListener("click", e=>{
+    const b = e.target.closest("button");
+    if(!b) return;
+    histDays = +b.dataset.d;
+    [...el.ranges.children].forEach(x=>x.classList.toggle("on", x===b));
+    persist();
+    fetchHistory();
+  });
+
+  // ---- Início ----
+  [...el.ranges.children].forEach(b=>b.classList.toggle("on", +b.dataset.d === histDays));
+  paintAlert();
+  fetchRate();
+  fetchHistory();
+  timer = setInterval(fetchRate, REFRESH_MS);
+})();
+</script>
+</body>
+</html>
